@@ -7,6 +7,7 @@ import (
 	"gmauto/internal/config"
 	"gmauto/internal/fs"
 	"gmauto/internal/gmail"
+	"gmauto/internal/rules"
 	"gmauto/internal/styles"
 	"net/http"
 	"os"
@@ -51,8 +52,8 @@ func CheckIfEverythingIsConfigured() {
 		os.Exit(1)
 	}
 	// 6. Check InboxTag exists
-	inboxLabelId := gmail.GetLabelForInboxMailId(srv)
-	if inboxLabelId == "" {
+	labels := gmail.GetLabelsIds(srv)
+	if _, inboxLabelExist := labels[gmail.InboxTag]; !inboxLabelExist {
 		fmt.Print(styles.Warning)
 		fmt.Println(" Gmauto inbox label not found. Call init command to fix it.")
 	}
@@ -60,6 +61,14 @@ func CheckIfEverythingIsConfigured() {
 	if filter := gmail.GetFilterForInboxMail(srv); filter == nil {
 		fmt.Print(styles.Warning)
 		fmt.Println(" Gmauto inbox filter not found. Call init command to fix it.")
+	}
+	// 8. Check all gmauto labels exist on gmail
+	tagRules := rules.LoadRules()
+	for _, tagRule := range tagRules {
+		if _, exist := labels[tagRule.TagName]; !exist {
+			fmt.Print(styles.Warning)
+			fmt.Printf(" Label '%s' does not exist on gmail. Call init command to fix it.\n", tagRule.TagName)
+		}
 	}
 
 }
@@ -70,6 +79,7 @@ func InitCommand(ctx context.Context, cmd *cli.Command) error {
 	prepareGmailAccess(ctx)
 	prepareInboxLabel(ctx)
 	prepareInboxFilter(ctx)
+	prepareLabels(ctx)
 
 	return nil
 }
@@ -170,7 +180,7 @@ func receiveOauthCode() string {
 }
 
 func prepareInboxLabel(ctx context.Context) {
-	fmt.Print("Checking inbox label on gmail ... ")
+	fmt.Print("Checking inbox label on gmail... ")
 	srv := gmail.GetGmailService(ctx)
 	inboxLabelId := gmail.GetLabelForInboxMailId(srv)
 	if inboxLabelId != "" {
@@ -182,7 +192,7 @@ func prepareInboxLabel(ctx context.Context) {
 }
 
 func prepareInboxFilter(ctx context.Context) {
-	fmt.Print("Checking inbox filter on gmail ... ")
+	fmt.Print("Checking inbox filter on gmail... ")
 	srv := gmail.GetGmailService(ctx)
 	filter := gmail.GetFilterForInboxMail(srv)
 	if filter != nil {
@@ -192,4 +202,27 @@ func prepareInboxFilter(ctx context.Context) {
 
 	gmail.CreateFilterInbox(srv)
 	fmt.Print(styles.Yellow.Render("Created"))
+}
+
+func prepareLabels(ctx context.Context) {
+	fmt.Print("Checking labels on gmail... ")
+	srv := gmail.GetGmailService(ctx)
+	labels := gmail.GetLabelsIds(srv)
+	var labelsToCreate []string
+
+	for _, rule := range rules.LoadRules() {
+		if _, exist := labels[rule.TagName]; !exist {
+			labelsToCreate = append(labelsToCreate, rule.TagName)
+		}
+	}
+
+	if len(labelsToCreate) == 0 {
+		fmt.Println(styles.OK)
+		return
+	}
+	fmt.Println(styles.Yellow.Render("some labels are missing."))
+	for _, label := range labelsToCreate {
+		gmail.CreateLabel(srv, label)
+		fmt.Println(styles.ListEl.Render(styles.Yellow.Render("Created") + styles.Grey.Render(" label "+label)))
+	}
 }
