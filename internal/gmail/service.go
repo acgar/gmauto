@@ -3,37 +3,18 @@ package gmail
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	appConfig "gmauto/internal/config"
+	gmautoConfig "gmauto/internal/config"
 	"log"
 	"net/http"
 	"os"
 
 	"golang.org/x/oauth2"
-	"golang.org/x/oauth2/google"
 	"google.golang.org/api/gmail/v1"
 	"google.golang.org/api/option"
 )
 
-func getPermissionScopes() []string {
-	return []string{
-		gmail.GmailModifyScope,
-		gmail.GmailSettingsBasicScope,
-	}
-}
-
 func GetGmailService(ctx context.Context) *gmail.Service {
-	b, err := os.ReadFile(appConfig.AppCredentialsFile)
-	if err != nil {
-		log.Fatalf("Unable to read client secret file: %v", err)
-	}
-
-	// If modifying these scopes, delete your previously saved token.json.
-	config, err := google.ConfigFromJSON(b, getPermissionScopes()...)
-	if err != nil {
-		log.Fatalf("Unable to parse client secret file to config: %v", err)
-	}
-	client := getClient(config)
+	client := getClient(appConfig())
 
 	srv, err := gmail.NewService(ctx, option.WithHTTPClient(client))
 	if err != nil {
@@ -43,58 +24,29 @@ func GetGmailService(ctx context.Context) *gmail.Service {
 	return srv
 }
 
-// Retrieve a token, saves the token, then returns the generated client.
+// Retrieve a token from file, then returns the generated client.
 func getClient(config *oauth2.Config) *http.Client {
 	// The file token.json stores the user's access and refresh tokens, and is
 	// created automatically when the authorization flow completes for the first
 	// time.
-	tokFile := appConfig.GetCredentialsTokenFilePath()
-
-	tok, err := tokenFromFile(tokFile)
+	tok, err := tokenFromFile(gmautoConfig.GetCredentialsTokenFilePath())
 	if err != nil {
-		tok = getTokenFromWeb(config)
-		saveToken(tokFile, tok)
+		log.Fatalf("Unable to load token file: %v", err)
 	}
+
 	return config.Client(context.Background(), tok)
 }
 
 func GetAuthURL() string {
-	// If modifying these scopes, delete your previously saved token.json.
-	appCredentials, err := os.ReadFile(appConfig.AppCredentialsFile)
-	if err != nil {
-		log.Fatalf("Unable to read client secret file: %v", err)
-	}
-	config, err := google.ConfigFromJSON(appCredentials, getPermissionScopes()...)
-	return config.AuthCodeURL("state-token", oauth2.AccessTypeOffline)
-
+	return appConfig().AuthCodeURL("state-token", oauth2.AccessTypeOffline)
 }
 
 func SaveAuthToken(authCode string) {
-	appCredentials, err := os.ReadFile(appConfig.AppCredentialsFile)
+	token, err := appConfig().Exchange(context.TODO(), authCode)
 	if err != nil {
-		log.Fatalf("Unable to read client secret file: %v", err)
+		log.Fatalf("Unable to save token file: %v", err)
 	}
-	config, err := google.ConfigFromJSON(appCredentials, gmail.GmailModifyScope)
-	token, err := config.Exchange(context.TODO(), authCode)
-	saveToken(appConfig.GetCredentialsTokenFilePath(), token)
-}
-
-// Request a token from the web, then returns the retrieved token.
-func getTokenFromWeb(config *oauth2.Config) *oauth2.Token {
-	authURL := config.AuthCodeURL("state-token", oauth2.AccessTypeOffline)
-	fmt.Printf("Go to the following link in your browser then type the "+
-		"authorization code: \n%v\n", authURL)
-
-	var authCode string
-	if _, err := fmt.Scan(&authCode); err != nil {
-		log.Fatalf("Unable to read authorization code: %v", err)
-	}
-
-	tok, err := config.Exchange(context.TODO(), authCode)
-	if err != nil {
-		log.Fatalf("Unable to retrieve token from web: %v", err)
-	}
-	return tok
+	saveToken(gmautoConfig.GetCredentialsTokenFilePath(), token)
 }
 
 // Retrieves a token from a local file.
