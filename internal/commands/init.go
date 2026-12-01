@@ -51,11 +51,17 @@ func CheckIfEverythingIsConfigured() {
 		os.Exit(1)
 	}
 	// 6. Check InboxTag exists
-	labels := gmail.GetLabelsIds(srv)
-	if _, exists := labels[gmail.InboxTag]; !exists {
+	inboxLabelId := gmail.GetLabelForInboxMailId(srv)
+	if inboxLabelId == "" {
 		fmt.Print(styles.Warning)
 		fmt.Println(" Gmauto inbox label not found. Call init command to fix it.")
 	}
+	// 7. Check incoming mail filter
+	if filter := gmail.GetFilterForInboxMail(srv); filter == nil {
+		fmt.Print(styles.Warning)
+		fmt.Println(" Gmauto inbox filter not found. Call init command to fix it.")
+	}
+
 }
 
 func InitCommand(ctx context.Context, cmd *cli.Command) error {
@@ -63,6 +69,7 @@ func InitCommand(ctx context.Context, cmd *cli.Command) error {
 	prepareSettings()
 	prepareGmailAccess(ctx)
 	prepareInboxLabel(ctx)
+	prepareInboxFilter(ctx)
 
 	return nil
 }
@@ -165,12 +172,24 @@ func receiveOauthCode() string {
 func prepareInboxLabel(ctx context.Context) {
 	fmt.Print("Checking inbox label on gmail ... ")
 	srv := gmail.GetGmailService(ctx)
-	labels := gmail.GetLabelsIds(srv)
-	if _, exists := labels[gmail.InboxTag]; exists {
+	inboxLabelId := gmail.GetLabelForInboxMailId(srv)
+	if inboxLabelId != "" {
 		fmt.Println(styles.OK)
 		return
 	}
-	gmail.CreateInboxLabel(srv)
-	fmt.Print(styles.Yellow.Render("Created"))
+	gmail.CreateLabelInbox(srv)
+	fmt.Println(styles.Yellow.Render("Created"))
+}
 
+func prepareInboxFilter(ctx context.Context) {
+	fmt.Print("Checking inbox filter on gmail ... ")
+	srv := gmail.GetGmailService(ctx)
+	filter := gmail.GetFilterForInboxMail(srv)
+	if filter != nil {
+		fmt.Println(styles.OK)
+		return
+	}
+
+	gmail.CreateFilterInbox(srv)
+	fmt.Print(styles.Yellow.Render("Created"))
 }

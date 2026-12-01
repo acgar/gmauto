@@ -28,7 +28,15 @@ func GetLabelsIds(srv *gmail.Service) map[string]string {
 	return labels
 }
 
-func CreateInboxLabel(srv *gmail.Service) {
+func GetLabelForInboxMailId(srv *gmail.Service) string {
+	labels := GetLabelsIds(srv)
+	if _, exists := labels[InboxTag]; exists {
+		return labels[InboxTag]
+	}
+	return ""
+}
+
+func CreateLabelInbox(srv *gmail.Service) {
 
 	inboxLabel := gmail.Label{
 		Color:                 nil,
@@ -40,6 +48,38 @@ func CreateInboxLabel(srv *gmail.Service) {
 	_, err := srv.Users.Labels.Create("me", &inboxLabel).Do()
 	if err != nil {
 		log.Fatalf("Unable to create inbox label: %v", err)
+	}
+}
+
+func GetFilterForInboxMail(srv *gmail.Service) *gmail.Filter {
+	inboxLabelId := GetLabelForInboxMailId(srv)
+	if inboxLabelId != "" {
+		response, _ := srv.Users.Settings.Filters.List("me").Do()
+		for _, f := range response.Filter {
+			if f.Criteria.To == "" &&
+				f.Criteria.From == "" &&
+				f.Criteria.Query == "label:inbox" &&
+				len(f.Action.AddLabelIds) == 1 &&
+				f.Action.AddLabelIds[0] == inboxLabelId {
+				return f
+			}
+		}
+	}
+
+	return nil
+}
+
+func CreateFilterInbox(srv *gmail.Service) {
+	inboxLabelId := GetLabelForInboxMailId(srv)
+
+	inboxFilter := gmail.Filter{
+		Criteria: &gmail.FilterCriteria{Query: "label:inbox"},
+		Action:   &gmail.FilterAction{AddLabelIds: []string{inboxLabelId}},
+	}
+
+	_, err := srv.Users.Settings.Filters.Create("me", &inboxFilter).Do()
+	if err != nil {
+		log.Fatalf("Unable to create inbox filter: %v", err)
 	}
 }
 
