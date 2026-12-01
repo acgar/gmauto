@@ -43,18 +43,6 @@ func main() {
 				Action: commands.InitCommand,
 			},
 			{
-				Name:  "login",
-				Usage: "Login commands",
-				Commands: []*cli.Command{
-					{
-						Name:    "check",
-						Aliases: []string{"c"},
-						Usage:   "Show current login status",
-						Action:  commands.CheckLoginCommand,
-					},
-				},
-			},
-			{
 				Name:    "show",
 				Aliases: []string{"ls"},
 				Usage:   "Displays information",
