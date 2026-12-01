@@ -51,6 +51,14 @@ func CreateLabelInbox(srv *gmail.Service) {
 	}
 }
 
+func CreateLabel(srv *gmail.Service, name string) {
+	label := gmail.Label{Name: name}
+	_, err := srv.Users.Labels.Create("me", &label).Do()
+	if err != nil {
+		log.Fatalf("Unable to create label: %v", err)
+	}
+}
+
 func GetFilterForInboxMail(srv *gmail.Service) *gmail.Filter {
 	inboxLabelId := GetLabelForInboxMailId(srv)
 	if inboxLabelId != "" {

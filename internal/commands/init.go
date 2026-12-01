@@ -7,6 +7,7 @@ import (
 	"gmauto/internal/config"
 	"gmauto/internal/fs"
 	"gmauto/internal/gmail"
+	"gmauto/internal/policies"
 	"gmauto/internal/rules"
 	"gmauto/internal/styles"
 	"net/http"
@@ -63,11 +64,11 @@ func CheckIfEverythingIsConfigured() {
 		fmt.Println(" Gmauto inbox filter not found. Call init command to fix it.")
 	}
 	// 8. Check all gmauto labels exist on gmail
-	tagRules := rules.LoadRules()
-	for _, tagRule := range tagRules {
-		if _, exist := labels[tagRule.TagName]; !exist {
+	gmautoLabels := getAllGmautoLabels()
+	for _, gmautoLabel := range gmautoLabels {
+		if _, exist := labels[gmautoLabel]; !exist {
 			fmt.Print(styles.Warning)
-			fmt.Printf(" Label '%s' does not exist on gmail. Call init command to fix it.\n", tagRule.TagName)
+			fmt.Printf(" Label '%s' does not exist on gmail. Call init command to fix it.\n", gmautoLabel)
 		}
 	}
 
@@ -207,12 +208,13 @@ func prepareInboxFilter(ctx context.Context) {
 func prepareLabels(ctx context.Context) {
 	fmt.Print("Checking labels on gmail... ")
 	srv := gmail.GetGmailService(ctx)
-	labels := gmail.GetLabelsIds(srv)
+	gmailLabels := gmail.GetLabelsIds(srv)
+	gmautoLabels := getAllGmautoLabels()
 	var labelsToCreate []string
 
-	for _, rule := range rules.LoadRules() {
-		if _, exist := labels[rule.TagName]; !exist {
-			labelsToCreate = append(labelsToCreate, rule.TagName)
+	for _, label := range gmautoLabels {
+		if _, exist := gmailLabels[label]; !exist {
+			labelsToCreate = append(labelsToCreate, label)
 		}
 	}
 
@@ -225,4 +227,24 @@ func prepareLabels(ctx context.Context) {
 		gmail.CreateLabel(srv, label)
 		fmt.Println(styles.ListEl.Render(styles.Yellow.Render("Created") + styles.Grey.Render(" label "+label)))
 	}
+}
+
+func getAllGmautoLabels() []string {
+	gmautoLabelsSet := make(map[string]struct{})
+	for _, rule := range rules.LoadRules() {
+		gmautoLabelsSet[rule.TagName] = struct{}{}
+	}
+	for _, policy := range policies.LoadReadPolicies() {
+		gmautoLabelsSet[policy.TagName] = struct{}{}
+	}
+	for _, policy := range policies.LoadTrashPolicies() {
+		gmautoLabelsSet[policy.TagName] = struct{}{}
+	}
+
+	var labels []string
+	for gmautoLabel := range gmautoLabelsSet {
+		labels = append(labels, gmautoLabel)
+	}
+
+	return labels
 }
