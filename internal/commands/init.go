@@ -1,0 +1,157 @@
+package commands
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"gmauto/internal/config"
+	"gmauto/internal/fs"
+	"gmauto/internal/gmail"
+	"gmauto/internal/styles"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/urfave/cli/v3"
+)
+
+func CheckIfEverythingIsConfigured() {
+	// 1. Check app credentials file // TODO: este check va incluso antes que el resto del init
+	if !fs.FileExists(config.AppCredentialsFile) {
+		fmt.Print(styles.Error)
+		fmt.Print(" app-credentials.json file not found. Visit https://github.com/acgar/gmauto/blob/master/README.md for help instructions.\n")
+		os.Exit(1)
+	}
+	// 2. Check settings directory
+	if !fs.IsDir(config.GetSettingsPath()) {
+		fmt.Print(styles.Error)
+		fmt.Printf(" settings directory (%s) not found. Set your settings directory using --setings-path flag or call init command to create your settings directory.\n", config.GetSettingsPath())
+		os.Exit(1)
+	}
+	// 3. Check settings directory structure
+	settingsPaths := config.GetSettingsAllDirectoriesPaths()
+	if !fs.AreDirs(settingsPaths[:]) {
+		fmt.Print(styles.Error)
+		fmt.Println(" some settings directories are missing. Call init command to fix it")
+		os.Exit(1)
+	}
+	// 4. Check gmail access token
+	if !fs.FileExists(config.GetCredentialsTokenFilePath()) {
+		fmt.Print(styles.Error)
+		fmt.Println(" Gmail access token not found. Call init command to fix it.")
+		os.Exit(1)
+	}
+	// 5. Check gmail access connection
+	srv := gmail.GetGmailService(context.TODO())
+	email := gmail.GetProfileEmail(srv)
+	if email == "" {
+		fmt.Print(styles.Error)
+		fmt.Printf(" Gmail access error. Check network connection. If problem persist, delete access token (%s) and call init command to fix it.\n", config.GetCredentialsTokenFilePath())
+		os.Exit(1)
+	}
+
+}
+
+func InitCommand(ctx context.Context, cmd *cli.Command) error {
+	fmt.Println(styles.Title.Render("Gmauto Init"))
+	prepareSettings()
+	prepareGmailAccess(ctx)
+
+	return nil
+}
+
+func prepareSettings() {
+	isDefaultSettingsPathStr := ""
+	if config.GetSettingsPath() == config.DefaultSettingsPath {
+		isDefaultSettingsPathStr = " [Default]"
+	}
+	fmt.Printf("Checking settings directory (%s%s)... ", config.GetSettingsPath(), isDefaultSettingsPathStr)
+
+	if !fs.IsDir(config.GetSettingsPath()) {
+		fmt.Println(styles.Yellow.Render("not found."))
+		if fs.Ask(styles.ListEl.Render("Do you want to create a new settings directory?")) {
+			createMissingSettingsDirectories()
+		}
+	} else {
+		settingsPaths := config.GetSettingsAllDirectoriesPaths()
+		if fs.AreDirs(settingsPaths[:]) {
+			fmt.Println(styles.OK)
+		} else {
+			fmt.Println(styles.Yellow.Render("some directories are missing."))
+			createMissingSettingsDirectories()
+		}
+
+	}
+
+}
+
+func createMissingSettingsDirectories() {
+	for _, path := range config.GetSettingsAllDirectoriesPaths() {
+		if !fs.IsDir(path) {
+			err := os.MkdirAll(path, 0755)
+			if err != nil {
+				panic(err)
+			}
+			fmt.Println(styles.ListEl.Render(styles.Yellow.Render("Created") + styles.Grey.Render(" directory "+path)))
+		}
+	}
+}
+
+func prepareGmailAccess(ctx context.Context) {
+	fmt.Print("Checking access to your gmail account... ")
+	if !fs.FileExists(config.GetCredentialsTokenFilePath()) {
+		fmt.Println(styles.Yellow.Render("access token not found."))
+		getGmailAccessToken()
+	} else {
+		srv := gmail.GetGmailService(ctx)
+		email := gmail.GetProfileEmail(srv)
+		if len(strings.TrimSpace(email)) > 0 {
+			fmt.Print("[" + email + "] ")
+			fmt.Println(styles.OK)
+		} else {
+			fmt.Print(styles.Error)
+			fmt.Printf(" Cant access gmail account. Check network connection. If this error persists, delete %s call init command.", config.GetCredentialsTokenFilePath())
+		}
+	}
+
+}
+
+func getGmailAccessToken() {
+	fmt.Println(styles.ListEl.Render(styles.Grey.Render("Follow this link and log on your gmail account in order to grant access permissions to gmauto.")))
+	fmt.Println(styles.ListEl.Render(gmail.GetAuthURL()))
+	authCode := receiveOauthCode()
+	gmail.SaveAuthToken(authCode)
+	fmt.Println(styles.ListEl.Render(styles.Yellow.Render("Created ") + styles.Grey.Render(config.GetCredentialsTokenFilePath())))
+}
+
+func receiveOauthCode() string {
+	codeReceived := make(chan string)
+
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		code := r.URL.Query().Get("code")
+		if code != "" {
+			fmt.Fprintln(w, "Gamuto: Access granted. You can close this tab.")
+			codeReceived <- code
+		} else {
+			fmt.Fprintln(w, "Gamuto: Request error.")
+		}
+	})
+
+	server := &http.Server{
+		Addr: ":3030",
+	}
+
+	go func() {
+		err := server.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			panic(err)
+		}
+	}()
+
+	receivedCode := <-codeReceived
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = server.Shutdown(ctx)
+	return receivedCode
+}

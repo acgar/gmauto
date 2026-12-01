@@ -9,7 +9,7 @@ import (
 func GetProfileEmail(srv *gmail.Service) string {
 	profile, err := srv.Users.GetProfile("me").Do()
 	if err != nil {
-		log.Fatalf("Unable to retrieve labels: %v", err)
+		return ""
 	}
 	return profile.EmailAddress
 }

@@ -16,16 +16,32 @@ func main() {
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:    "settings-path",
-				Value:   "./settings",
 				Aliases: []string{"s"},
 				Usage:   "Path to settings directory",
 			},
 		},
 		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
 			config.LoadConfigFromCliFlags(cmd)
+			// health check (Skip this if current command is init command)
+			if len(os.Args) < 2 || os.Args[1] != "init" {
+				commands.CheckIfEverythingIsConfigured()
+			}
 			return nil, nil
 		},
 		Commands: []*cli.Command{
+			{
+				Name:  "init",
+				Usage: "Set up gmauto",
+				Description: "Set up gmauto for your first usage or fix your current configuration.\n" +
+					"This command will:\n\n" +
+					"  - Create your settings directory structure\n" +
+					"  - Configure access permissions to your gmail account\n" +
+					"  - Create on your gmail account a few labels and filters that\n" +
+					"    gmauto uses to work with your incoming mails\n\n" +
+					"None of the above actions will be performed if they are already performed, so you can use this\n" +
+					"command anytime you want to check and fix gmauto set up.",
+				Action: commands.InitCommand,
+			},
 			{
 				Name:  "login",
 				Usage: "Login commands",
