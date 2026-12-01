@@ -19,6 +19,12 @@ var Error = lipgloss.NewStyle().
 	Foreground(lipgloss.White).
 	SetString("Error:")
 
+var Warning = lipgloss.NewStyle().
+	Bold(true).
+	Background(lipgloss.Darken(lipgloss.Yellow, 0.2)).
+	Foreground(lipgloss.White).
+	SetString("Warning:")
+
 var Title = lipgloss.NewStyle().
 	Border(lipgloss.NormalBorder()).
 	BorderForeground(lipgloss.Blue).

@@ -18,7 +18,8 @@ func ShowLabelsCommand(ctx context.Context, cmd *cli.Command) error {
 	} else {
 		fmt.Println("Labels:")
 		for name, id := range labels {
-			fmt.Printf("  - %s (%s)\n", id, name)
+
+			fmt.Printf("  - %s (%s)\n", name, id)
 		}
 	}
 	return nil

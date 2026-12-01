@@ -28,6 +28,21 @@ func GetLabelsIds(srv *gmail.Service) map[string]string {
 	return labels
 }
 
+func CreateInboxLabel(srv *gmail.Service) {
+
+	inboxLabel := gmail.Label{
+		Color:                 nil,
+		LabelListVisibility:   "labelHide",
+		MessageListVisibility: "hide",
+		Name:                  InboxTag,
+	}
+
+	_, err := srv.Users.Labels.Create("me", &inboxLabel).Do()
+	if err != nil {
+		log.Fatalf("Unable to create inbox label: %v", err)
+	}
+}
+
 func AddLabelsToMessages(srv *gmail.Service, messagesIds []string, labelIds []string) {
 	req := &gmail.BatchModifyMessagesRequest{
 		Ids:         messagesIds,
@@ -61,7 +76,6 @@ func GetMessagesWithLabel(srv *gmail.Service, labelId string) []*gmail.Message {
 	return r.Messages
 }
 
-// Todo: mejor older_than:30d ?
 func GetMessagesWithLabelsAndQuery(srv *gmail.Service, labelIds []string, query string) []*gmail.Message {
 	r, err := srv.Users.Messages.List("me").LabelIds(labelIds...).Q(query).Do()
 	if err != nil {

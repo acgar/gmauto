@@ -50,13 +50,19 @@ func CheckIfEverythingIsConfigured() {
 		fmt.Printf(" Gmail access error. Check network connection. If problem persist, delete access token (%s) and call init command to fix it.\n", config.GetCredentialsTokenFilePath())
 		os.Exit(1)
 	}
-
+	// 6. Check InboxTag exists
+	labels := gmail.GetLabelsIds(srv)
+	if _, exists := labels[gmail.InboxTag]; !exists {
+		fmt.Print(styles.Warning)
+		fmt.Println(" Gmauto inbox label not found. Call init command to fix it.")
+	}
 }
 
 func InitCommand(ctx context.Context, cmd *cli.Command) error {
 	fmt.Println(styles.Title.Render("Gmauto Init"))
 	prepareSettings()
 	prepareGmailAccess(ctx)
+	prepareInboxLabel(ctx)
 
 	return nil
 }
@@ -154,4 +160,17 @@ func receiveOauthCode() string {
 	defer cancel()
 	_ = server.Shutdown(ctx)
 	return receivedCode
+}
+
+func prepareInboxLabel(ctx context.Context) {
+	fmt.Print("Checking inbox label on gmail ... ")
+	srv := gmail.GetGmailService(ctx)
+	labels := gmail.GetLabelsIds(srv)
+	if _, exists := labels[gmail.InboxTag]; exists {
+		fmt.Println(styles.OK)
+		return
+	}
+	gmail.CreateInboxLabel(srv)
+	fmt.Print(styles.Yellow.Render("Created"))
+
 }
