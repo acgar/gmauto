@@ -22,8 +22,8 @@ func main() {
 		},
 		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
 			config.LoadConfigFromCliFlags(cmd)
-			// health check (Skip this if current command is init command)
-			if len(os.Args) < 2 || os.Args[1] != "init" {
+			// health check (Skip this if current command is init command or help command)
+			if len(os.Args) > 1 && os.Args[1] != "init" && os.Args[1] != "help" {
 				commands.CheckIfEverythingIsConfigured()
 			}
 			return nil, nil

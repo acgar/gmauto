@@ -15,6 +15,13 @@ import (
 	"google.golang.org/api/option"
 )
 
+func getPermissionScopes() []string {
+	return []string{
+		gmail.GmailModifyScope,
+		gmail.GmailSettingsBasicScope,
+	}
+}
+
 func GetGmailService(ctx context.Context) *gmail.Service {
 	b, err := os.ReadFile(appConfig.AppCredentialsFile)
 	if err != nil {
@@ -22,7 +29,7 @@ func GetGmailService(ctx context.Context) *gmail.Service {
 	}
 
 	// If modifying these scopes, delete your previously saved token.json.
-	config, err := google.ConfigFromJSON(b, gmail.GmailModifyScope)
+	config, err := google.ConfigFromJSON(b, getPermissionScopes()...)
 	if err != nil {
 		log.Fatalf("Unable to parse client secret file to config: %v", err)
 	}
@@ -57,7 +64,7 @@ func GetAuthURL() string {
 	if err != nil {
 		log.Fatalf("Unable to read client secret file: %v", err)
 	}
-	config, err := google.ConfigFromJSON(appCredentials, gmail.GmailModifyScope)
+	config, err := google.ConfigFromJSON(appCredentials, getPermissionScopes()...)
 	return config.AuthCodeURL("state-token", oauth2.AccessTypeOffline)
 
 }
