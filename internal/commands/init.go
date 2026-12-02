@@ -79,7 +79,7 @@ func prepareGmailAccess(ctx context.Context) {
 			fmt.Println(styles.OK)
 		} else {
 			fmt.Print(styles.Error)
-			fmt.Printf(" Cant access gmail account. Check network connection. If this error persists, delete %s call init command.", config.GetCredentialsTokenFilePath())
+			fmt.Printf(" Cant access gmail account. Check network connection. If this error persists, delete %s and call init command generate it again.\n", config.GetCredentialsTokenFilePath())
 		}
 	}
 
